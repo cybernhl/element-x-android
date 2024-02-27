@@ -41,7 +41,7 @@ import kotlin.coroutines.coroutineContext
 internal class RoomMemberListFetcher(
     private val room: RoomInterface,
     private val dispatcher: CoroutineDispatcher,
-    private val pageSize: Int = 1000,
+    private val pageSize: Int = 10000,
 ) {
     private val updatedRoomMemberMutex = Mutex()
     private val roomId = room.id()
@@ -111,7 +111,7 @@ internal class RoomMemberListFetcher(
                     val chunk = iterator.nextChunk(pageSize.toUInt())
                     val members = try {
                         // Load next chunk. If null (no more items), exit the loop
-                        chunk?.parallelMap(ExportedRoomMemberMapper::map) ?: break
+                        chunk?.map(ExportedRoomMemberMapper::map) ?: break
                     } finally {
                     }
                     addAll(members)

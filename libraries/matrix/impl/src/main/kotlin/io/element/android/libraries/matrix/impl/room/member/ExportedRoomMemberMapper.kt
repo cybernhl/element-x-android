@@ -21,7 +21,6 @@ import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import uniffi.matrix_sdk.RoomMemberRole
 import org.matrix.rustcomponents.sdk.MembershipState as RustMembershipState
-import org.matrix.rustcomponents.sdk.RoomMember as RustRoomMember
 import org.matrix.rustcomponents.sdk.ExportedRoomMember as RustExportedRoomMember
 
 object ExportedRoomMemberMapper {
