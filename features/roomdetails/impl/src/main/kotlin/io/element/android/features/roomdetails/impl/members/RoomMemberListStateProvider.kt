@@ -17,6 +17,7 @@
 package io.element.android.features.roomdetails.impl.members
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.theme.components.SearchBarResultState
 import io.element.android.libraries.matrix.api.core.UserId
@@ -67,7 +68,24 @@ internal class RoomMemberListStateProvider : PreviewParameterProvider<RoomMember
                 ),
                 canDisplayBannedUsers = true,
             ),
+            aRoomMemberListState().copy(
+                roomMembers = AsyncData.Success(
+                    RoomMembers(
+                        invited = persistentListOf(aVictor(), aWalter()),
+                        joined = persistentListOf(anAlice(), aBob(), aWalter()),
+                        banned = persistentListOf(),
+                    )
+                ),
+                canDisplayBannedUsers = true,
+                selectedMemberActions = SelectedMemberActions(
+                    roomMember = anAlice(),
+                    actions = persistentListOf(
+                        MemberAction.DisplayProfile(anAlice().userId),
+                        MemberAction.RemoveUser(userId = anAlice().userId, removeUserActions = persistentListOf(RemoveUserAction.BAN)),
+                ),
+            ),
         )
+    )
 }
 
 internal fun aRoomMemberListState(
@@ -81,6 +99,9 @@ internal fun aRoomMemberListState(
     isSearchActive = false,
     canInvite = false,
     canDisplayBannedUsers = canDisplayBannedUsers,
+    selectedMemberActions = null,
+    kickOrBanUserAsyncAction = AsyncAction.Uninitialized,
+    unbanUserAsyncAction = AsyncAction.Uninitialized,
     eventSink = {}
 )
 

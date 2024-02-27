@@ -16,8 +16,10 @@
 
 package io.element.android.features.roomdetails.impl.members
 
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.theme.components.SearchBarResultState
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomMember
 import kotlinx.collections.immutable.ImmutableList
 
@@ -28,8 +30,26 @@ data class RoomMemberListState(
     val isSearchActive: Boolean,
     val canInvite: Boolean,
     val canDisplayBannedUsers: Boolean,
+    val selectedMemberActions: SelectedMemberActions?,
+    val kickOrBanUserAsyncAction: AsyncAction<Unit>,
+    val unbanUserAsyncAction: AsyncAction<Unit>,
     val eventSink: (RoomMemberListEvents) -> Unit,
 )
+
+data class SelectedMemberActions(
+    val roomMember: RoomMember,
+    val actions: ImmutableList<MemberAction>,
+)
+
+sealed interface MemberAction {
+    data class RemoveUser(val userId: UserId, val removeUserActions: ImmutableList<RemoveUserAction>) : MemberAction
+    data class DisplayProfile(val userId: UserId) : MemberAction
+}
+
+enum class RemoveUserAction {
+    KICK,
+    BAN,
+}
 
 data class RoomMembers(
     val invited: ImmutableList<RoomMember>,

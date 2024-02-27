@@ -16,7 +16,17 @@
 
 package io.element.android.features.roomdetails.impl.members
 
+import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.RoomMember
+
 sealed interface RoomMemberListEvents {
     data class UpdateSearchQuery(val query: String) : RoomMemberListEvents
     data class OnSearchActiveChanged(val active: Boolean) : RoomMemberListEvents
+    data class RoomMemberSelected(val roomMember: RoomMember) : RoomMemberListEvents
+    data object SelectedRoomMemberCleared : RoomMemberListEvents
+    data object CancelPendingAction : RoomMemberListEvents
+    data class RemoveUser(val userId: UserId) : RoomMemberListEvents
+    data class KickUser(val userId: UserId) : RoomMemberListEvents
+    data class BanUser(val userId: UserId) : RoomMemberListEvents
+    data class UnbanUser(val userId: UserId) : RoomMemberListEvents
 }

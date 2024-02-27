@@ -22,10 +22,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -33,26 +36,43 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.roomdetails.impl.R
+import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.designsystem.components.ProgressDialog
+import io.element.android.libraries.designsystem.components.avatar.Avatar
+import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.button.BackButton
+import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.preview.sheetStateForPreview
 import io.element.android.libraries.designsystem.theme.aliasScreenTitle
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.IconSource
+import io.element.android.libraries.designsystem.theme.components.ListItem
+import io.element.android.libraries.designsystem.theme.components.ListItemStyle
+import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.SearchBar
 import io.element.android.libraries.designsystem.theme.components.SearchBarResultState
@@ -67,6 +87,7 @@ import io.element.android.libraries.matrix.ui.components.MatrixUserRow
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 
 private enum class SelectedSection {
     MEMBERS,
@@ -76,14 +97,12 @@ private enum class SelectedSection {
 @Composable
 fun RoomMemberListView(
     state: RoomMemberListState,
-    onBackPressed: () -> Unit,
-    onInvitePressed: () -> Unit,
-    onMemberSelected: (UserId) -> Unit,
+    navigator: RoomMemberListNavigator,
     modifier: Modifier = Modifier,
     initialSelectedSectionIndex: Int = 0,
 ) {
     fun onUserSelected(roomMember: RoomMember) {
-        onMemberSelected(roomMember.userId)
+        state.eventSink(RoomMemberListEvents.RoomMemberSelected(roomMember))
     }
 
     Scaffold(
@@ -92,8 +111,8 @@ fun RoomMemberListView(
             if (!state.isSearchActive) {
                 RoomMemberListTopBar(
                     canInvite = state.canInvite,
-                    onBackPressed = onBackPressed,
-                    onInvitePressed = onInvitePressed,
+                    onBackPressed = navigator::exitRoomMemberList,
+                    onInvitePressed = navigator::openInviteMembers,
                 )
             }
         }
@@ -132,6 +151,134 @@ fun RoomMemberListView(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
+                }
+            }
+        }
+
+        when (state.unbanUserAsyncAction) {
+            is AsyncAction.Confirming -> {
+                state.selectedMemberActions?.roomMember?.let { selectedRoomMember ->
+                    ConfirmationDialog(
+                        title = stringResource(R.string.screen_room_member_list_manage_member_unban_title),
+                        content = stringResource(R.string.screen_room_member_list_manage_member_unban_message),
+                        submitText = stringResource(R.string.screen_room_member_list_manage_member_unban_action),
+                        onSubmitClicked = { state.eventSink(RoomMemberListEvents.UnbanUser(selectedRoomMember.userId)) },
+                        onDismiss = { state.eventSink(RoomMemberListEvents.CancelPendingAction) },
+                    )
+                }
+            }
+            is AsyncAction.Loading -> {
+                ProgressDialog()
+            }
+            else -> Unit
+        }
+    }
+
+    RoomMemberActionsBottomSheet(
+        roomMember = state.selectedMemberActions?.roomMember,
+        actions = state.selectedMemberActions?.actions ?: persistentListOf(),
+        onActionSelected = { action ->
+            when (action) {
+                is MemberAction.DisplayProfile -> {
+                    navigator.openRoomMemberDetails(action.userId)
+                }
+                is MemberAction.RemoveUser -> {
+                    state.eventSink(RoomMemberListEvents.RemoveUser(action.userId))
+                }
+            }
+        },
+        onDismiss = { state.eventSink(RoomMemberListEvents.CancelPendingAction) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RoomMemberActionsBottomSheet(
+    roomMember: RoomMember?,
+    actions: ImmutableList<MemberAction>,
+    onActionSelected: (MemberAction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    if (roomMember != null && actions.isNotEmpty()) {
+        val bottomSheetState = if (LocalInspectionMode.current) {
+            sheetStateForPreview()
+        } else {
+            rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        }
+        ModalBottomSheet(
+            modifier = Modifier.systemBarsPadding(),
+            sheetState = bottomSheetState,
+            onDismissRequest = {
+                coroutineScope.launch {
+                    bottomSheetState.hide()
+                    onDismiss()
+                }
+            },
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 16.dp)
+            ) {
+                Avatar(
+                    avatarData = AvatarData(
+                        id = roomMember.userId.value,
+                        name = roomMember.displayName,
+                        url = roomMember.avatarUrl,
+                        size = AvatarSize.RoomListManageUser,
+                    ),
+                    modifier = Modifier
+                        .padding(bottom = 28.dp)
+                        .align(Alignment.CenterHorizontally)
+                )
+                roomMember.displayName?.let {
+                    Text(
+                        text = it,
+                        style = ElementTheme.typography.fontHeadingLgBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            .fillMaxWidth()
+                    )
+                }
+                Text(
+                    text = roomMember.userId.toString(),
+                    style = ElementTheme.typography.fontBodyLgRegular,
+                    color = ElementTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+
+                actions.find { it is MemberAction.DisplayProfile }?.let {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.screen_room_member_list_manage_member_user_info)) },
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Info())),
+                        onClick = {
+                            coroutineScope.launch {
+                                bottomSheetState.hide()
+                                onActionSelected(it)
+                            }
+                        }
+                    )
+                }
+                actions.find { it is MemberAction.RemoveUser }?.let {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.screen_room_member_list_manage_member_remove)) },
+                        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Block())),
+                        style = ListItemStyle.Destructive,
+                        onClick = {
+                            coroutineScope.launch {
+                                bottomSheetState.hide()
+                                onActionSelected(it)
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -328,9 +475,7 @@ private fun RoomMemberSearchBar(
 internal fun RoomMemberListPreview(@PreviewParameter(RoomMemberListStateProvider::class) state: RoomMemberListState) = ElementPreview {
     RoomMemberListView(
         state = state,
-        onBackPressed = {},
-        onMemberSelected = {},
-        onInvitePressed = {},
+        navigator = object : RoomMemberListNavigator {},
     )
 }
 
@@ -353,8 +498,6 @@ internal fun RoomMemberBannedListPreview() = ElementPreview {
             ),
             canDisplayBannedUsers = true,
         ),
-        onBackPressed = {},
-        onMemberSelected = {},
-        onInvitePressed = {},
+        navigator = object : RoomMemberListNavigator {},
     )
 }
