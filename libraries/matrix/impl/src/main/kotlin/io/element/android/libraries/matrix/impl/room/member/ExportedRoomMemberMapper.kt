@@ -21,10 +21,10 @@ import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import uniffi.matrix_sdk.RoomMemberRole
 import org.matrix.rustcomponents.sdk.MembershipState as RustMembershipState
-import org.matrix.rustcomponents.sdk.ExportedRoomMember as RustExportedRoomMember
+import org.matrix.rustcomponents.sdk.RoomMember as RustRoomMember
 
 object ExportedRoomMemberMapper {
-    fun map(roomMember: RustExportedRoomMember): RoomMember = RoomMember(
+    fun map(roomMember: RustRoomMember): RoomMember = RoomMember(
             UserId(roomMember.userId),
             roomMember.displayName,
             roomMember.avatarUrl,

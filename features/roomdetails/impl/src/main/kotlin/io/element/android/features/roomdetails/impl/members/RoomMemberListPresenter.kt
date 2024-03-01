@@ -75,6 +75,10 @@ class RoomMemberListPresenter @Inject constructor(
             }
         }
 
+        LaunchedEffect(Unit) {
+            room.updateMembers()
+        }
+
         LaunchedEffect(membersState) {
             if (membersState is MatrixRoomMembersState.Unknown) {
                 return@LaunchedEffect
