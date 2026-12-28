@@ -21,6 +21,7 @@ work = "2.12.0"
 
 # Compose
 compose_bom = "2026.12.00"
+compose_multiplatform = "1.13.0"
 
 # Coroutines
 coroutines = "1.11.0"
@@ -257,6 +258,9 @@ androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version
 android_application = { id = "com.android.application", version.ref = "android_gradle_plugin" }
 android_library = { id = "com.android.library", version.ref = "android_gradle_plugin" }
 kotlin_jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin_multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android_kotlin_multiplatform_library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android_gradle_plugin" }
+jetbrains_compose = { id = "org.jetbrains.compose", version.ref = "compose_multiplatform" }
 kotlin_serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 # Note: used in DependencyInjectionExtensions.kt
