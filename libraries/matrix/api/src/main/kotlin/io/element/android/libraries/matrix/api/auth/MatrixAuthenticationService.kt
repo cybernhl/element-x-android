@@ -46,6 +46,16 @@ interface MatrixAuthenticationService {
      */
     suspend fun login(username: String, password: String): Result<SessionId>
 
+    /**
+     * Logs in with a session prepared by our own server: the server logged in to the
+     * Matrix server with the user's credentials and handed the resulting session to
+     * the app, which stores it here. The server can block/delete the token later to
+     * invalidate this session. No [setHomeserver] call is needed beforehand, the
+     * session carries its homeserver URL.
+     */
+    suspend fun loginWithServerToken(session: ServerTokenSession): Result<SessionId> =
+        Result.failure(UnsupportedOperationException("loginWithServerToken is not implemented"))
+
     /*
      * OAuth part.
      */
@@ -108,3 +118,15 @@ interface MatrixAuthenticationService {
      */
     fun listenToNewMatrixClients(lambda: (MatrixClient) -> Unit)
 }
+
+/**
+ * A session prepared by our own server (see [MatrixAuthenticationService.loginWithServerToken]).
+ * Mirrors the fields needed to store a session locally.
+ */
+data class ServerTokenSession(
+    val userId: String,
+    val deviceId: String,
+    val accessToken: String,
+    val refreshToken: String?,
+    val homeserverUrl: String,
+)

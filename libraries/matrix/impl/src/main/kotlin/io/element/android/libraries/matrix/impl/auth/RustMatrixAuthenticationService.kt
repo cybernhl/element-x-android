@@ -26,6 +26,7 @@ import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
 import io.element.android.libraries.matrix.api.auth.MatrixHomeServerDetails
 import io.element.android.libraries.matrix.api.auth.OAuthDetails
 import io.element.android.libraries.matrix.api.auth.OAuthPrompt
+import io.element.android.libraries.matrix.api.auth.ServerTokenSession
 import io.element.android.libraries.matrix.api.auth.SessionRestorationException
 import io.element.android.libraries.matrix.api.auth.qrlogin.MatrixQrCodeLoginData
 import io.element.android.libraries.matrix.api.auth.qrlogin.QrCodeLoginStep
@@ -62,6 +63,7 @@ import org.matrix.rustcomponents.sdk.QrLoginProgress
 import org.matrix.rustcomponents.sdk.QrLoginProgressListener
 import org.matrix.rustcomponents.sdk.SecretsBundleWithUserId
 import timber.log.Timber
+import java.util.Date
 import uniffi.matrix_sdk.OAuthAuthorizationData
 import kotlin.time.Duration.Companion.seconds
 
@@ -201,6 +203,43 @@ class RustMatrixAuthenticationService(
                 finalizeClientCreation(sessionData)
             }.mapFailure { failure ->
                 Timber.e(failure, "Failed to login")
+                failure.mapAuthenticationException()
+            }
+        }
+
+    override suspend fun loginWithServerToken(session: ServerTokenSession): Result<SessionId> =
+        withContext(coroutineDispatchers.io) {
+            runCatchingExceptions {
+                val currentSessionPaths = rotateSessionPath()
+                // Ensure that the user is not already logged in with the same account
+                if (sessionStore.getAllSessions().any { it.userId == session.userId }) {
+                    throw AuthenticationException.AccountAlreadyLoggedIn(session.userId)
+                }
+                // The server already did the Matrix login; store its session as-is and
+                // go through the same finalization as every other login path. If the
+                // server later blocks/deletes the token, this session stops working.
+                val sessionData = SessionData(
+                    userId = session.userId,
+                    deviceId = session.deviceId,
+                    accessToken = session.accessToken,
+                    refreshToken = session.refreshToken,
+                    homeserverUrl = session.homeserverUrl,
+                    oAuthData = null,
+                    loginTimestamp = Date(),
+                    isTokenValid = true,
+                    loginType = LoginType.CUSTOM,
+                    passphrase = pendingKey.formattedAsString(),
+                    sessionPath = currentSessionPaths.fileDirectory.absolutePath,
+                    cachePath = currentSessionPaths.cacheDirectory.absolutePath,
+                    position = 0,
+                    lastUsageIndex = 0,
+                    userDisplayName = null,
+                    userAvatarUrl = null,
+                    userAvatarData = null,
+                )
+                finalizeClientCreation(sessionData)
+            }.mapFailure { failure ->
+                Timber.e(failure, "Failed to login with server token")
                 failure.mapAuthenticationException()
             }
         }

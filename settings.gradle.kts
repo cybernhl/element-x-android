@@ -233,3 +233,10 @@ includeProjects(File(rootDir, "services"), ":services")
 //        substitute(module("io.element.android:compound-android")).using(project(":compound"))
 //    }
 // }
+
+// Shadow modules (cybernhl/element-x-android-shadow, mounted as the shadow/ submodule):
+// our own code only, included as regular projects so they share this build's catalog.
+include(":shadow:shadow-api")
+project(":shadow:shadow-api").projectDir = file("shadow/shadow-api")
+include(":shadow:shadow-impl")
+project(":shadow:shadow-impl").projectDir = file("shadow/shadow-impl")
