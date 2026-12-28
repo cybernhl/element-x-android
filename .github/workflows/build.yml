@@ -95,14 +95,14 @@ jobs:
         # Keep 2 separate invocations: when a requested task contains "bundle", the ABI splits and the universal APK are disabled
         # (see app/build.gradle.kts), and the universal APK is needed by the aapt dump below.
         run: |
-          ./gradlew assembleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES
-          ./gradlew bundleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES
+          set -o pipefail
+          { ./gradlew assembleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES && ./gradlew bundleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES; } 2>&1 | tee /tmp/build.log || { grep -E '^e: |error:|FAILED|What went wrong|Could not|Unresolved reference|Missing class|R8|OutOfMemory' /tmp/build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done; tail -20 /tmp/build.log | while IFS= read -r line; do echo "::notice::$line"; done; exit 1; }
       - name: Run aapt dump
         if: ${{ matrix.variant == 'release' }}
         run: ./tools/manifest/aaptDump.sh --skip-build /tmp/currentAaptDump.txt
       - name: Check manifest has not changed
         if: ${{ matrix.variant == 'release' }}
-        run: diff /tmp/currentAaptDump.txt ./tools/manifest/gplay/release/aaptDump.txt
+        run: diff /tmp/currentAaptDump.txt ./tools/manifest/gplay/release/aaptDump.txt || { diff /tmp/currentAaptDump.txt ./tools/manifest/gplay/release/aaptDump.txt | head -30 | while IFS= read -r line; do echo "::error::aapt diff: $line"; done; exit 1; }
       - name: Compile nightly sources
         if: ${{ matrix.variant == 'nightly' }}
         run: ./gradlew compileGplayNightlySources -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES
