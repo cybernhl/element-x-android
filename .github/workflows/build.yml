@@ -96,7 +96,7 @@ jobs:
         # (see app/build.gradle.kts), and the universal APK is needed by the aapt dump below.
         run: |
           set -o pipefail
-          { ./gradlew assembleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES && ./gradlew bundleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES; } 2>&1 | tee /tmp/build.log || { grep -E '^e: |What went wrong|Caused by|Exception|error:|FAILED$|Could not|Unresolved reference|Missing class|OutOfMemory|Daemon' /tmp/build.log | grep -v '^> Task' | head -30 | while IFS= read -r line; do echo "::error::$line"; done; tail -20 /tmp/build.log | while IFS= read -r line; do echo "::notice::$line"; done; exit 1; }
+          { ./gradlew assembleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES && ./gradlew bundleGplayRelease -PallWarningsAsErrors=true $CI_GRADLE_ARG_PROPERTIES; } 2>&1 | tee /tmp/build.log || { { grep -A 12 'issues were found when checking AAR metadata' /tmp/build.log; grep -E '^e: |What went wrong|Caused by|Exception|error:|FAILED$|Could not|Unresolved reference|Missing class|OutOfMemory|Daemon' /tmp/build.log | grep -v '^> Task'; } | head -40 | while IFS= read -r line; do echo "::error::$line"; done; tail -20 /tmp/build.log | while IFS= read -r line; do echo "::notice::$line"; done; exit 1; }
       - name: Run aapt dump
         if: ${{ matrix.variant == 'release' }}
         run: ./tools/manifest/aaptDump.sh --skip-build /tmp/currentAaptDump.txt
