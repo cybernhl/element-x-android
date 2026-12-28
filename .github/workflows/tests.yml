@@ -58,7 +58,9 @@ jobs:
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
       - name: ⚙️ Run unit tests
         # Instrument the tests for the Kover coverage report, generated in a later step
-        run: ./gradlew :app:testGplayDebugUnitTest testDebugUnitTest -x :tests:konsist:testDebugUnitTest -PkoverInstrumentation=true $CI_GRADLE_ARG_PROPERTIES --continue
+        run: |
+          set -o pipefail
+          ./gradlew :app:testGplayDebugUnitTest testDebugUnitTest -x :tests:konsist:testDebugUnitTest -PkoverInstrumentation=true $CI_GRADLE_ARG_PROPERTIES --continue 2>&1 | tee /tmp/unit.log || { grep -E 'FAILED|AssertionError|What went wrong|Caused by|Exception|error:' /tmp/unit.log | grep -v '^> Task' | head -40 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
 
       # The screenshot tests run in parallel in the `screenshot-tests` job. They cover a large part of the UI code, so their
       # coverage data is merged into the coverage report. A job can't depend on another one in the middle of its steps,
