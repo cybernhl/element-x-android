@@ -86,7 +86,9 @@ jobs:
         if: steps.screenshot-tests-coverage.outputs.available == 'true'
         # `-x testDebugUnitTest`: use the coverage data of the tests which already ran, in particular don't run the test task
         # of the screenshot test modules again, it would overwrite the downloaded coverage data.
-        run: ./gradlew :koverXmlReportMerged :koverHtmlReportMerged :koverVerifyAll -x testDebugUnitTest $CI_GRADLE_ARG_PROPERTIES
+        run: |
+          set -o pipefail
+          ./gradlew :koverXmlReportMerged :koverHtmlReportMerged :koverVerifyAll -x testDebugUnitTest $CI_GRADLE_ARG_PROPERTIES 2>&1 | tee /tmp/kover.log || { grep -E 'FAILED|What went wrong|Caused by|Exception|error:|coverage|Coverage|violated|Rule' /tmp/kover.log | grep -v '^> Task' | head -40 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
 
       - name: 🚫 Upload kover failed coverage reports
         if: failure()
