@@ -45,6 +45,12 @@ val excludedKoverSubProjects = listOf(
     ":libraries:di",
     ":tests:detekt-rules",
     ":tests:konsist",
+    // External shadow submodule: own repo/CI, no Kover plugin or variants,
+    // and its cybernhl.* classes are outside the io.element.* instrumentation.
+    ":shadow",
+    ":shadow:shadow-api",
+    ":shadow:shadow-impl",
+    ":shadow:shadow-ui",
 ) + localAarProjects
 
 private fun Project.kover(any: Any) {
