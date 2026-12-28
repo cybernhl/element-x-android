@@ -30,6 +30,9 @@ class KonsistLicenseTest {
             .files
             .filter {
                 it.moduleName.startsWith("enterprise").not() &&
+                    // Shadow is an external submodule (cybernhl/element-x-android-shadow)
+                    // with its own copyright header, like the enterprise submodule.
+                    it.moduleName.startsWith("shadow").not() &&
                     it.nameWithExtension != "locales.kt" &&
                     it.nameWithExtension != "CertificateVerifier.kt" &&
                     it.name.startsWith("Template ").not()
@@ -49,6 +52,7 @@ class KonsistLicenseTest {
             .files
             .filter {
                 it.moduleName.endsWith("rustls-tls").not() &&
+                it.moduleName.startsWith("shadow").not() &&
                 it.nameWithExtension != "locales.kt" &&
                 it.nameWithExtension != "KonsistLicenseTest.kt" &&
                     it.name.startsWith("Template ").not()

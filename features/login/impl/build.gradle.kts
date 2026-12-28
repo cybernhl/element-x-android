@@ -69,6 +69,7 @@ dependencies {
     implementation(projects.libraries.matrix.api)
     implementation(projects.shadow.shadowApi)
     implementation(projects.shadow.shadowImpl)
+    implementation(projects.shadow.shadowUi)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.testtags)
     implementation(projects.libraries.uiStrings)

@@ -11,6 +11,7 @@
 package io.element.android.features.login.impl.screens.loginpassword
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -26,6 +27,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.google.common.truth.Truth.assertThat
+import cybernhl.matrix.shadow.ui.loginpassword.LoginAction
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordEvent
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordLabels
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordState
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordView
 import io.element.android.libraries.matrix.test.A_PASSWORD
 import io.element.android.libraries.matrix.test.A_USER_NAME
 import io.element.android.libraries.testtags.TestTags
@@ -34,7 +40,6 @@ import io.element.android.tests.testutils.EnsureNeverCalled
 import io.element.android.tests.testutils.EventsRecorder
 import io.element.android.tests.testutils.clickOn
 import io.element.android.tests.testutils.ensureCalledOnce
-import io.element.android.tests.testutils.pressBack
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -50,7 +55,7 @@ class LoginPasswordViewTest : RobolectricTest() {
                 ),
                 onBackClick = callback,
             )
-            pressBack()
+            onNodeWithText(activity!!.getString(CommonStrings.action_back)).performClick()
         }
     }
 
@@ -204,7 +209,34 @@ private fun AndroidComposeUiTest<ComponentActivity>.setLoginPasswordView(
     setContent {
         LoginPasswordView(
             state = state,
+            labels = LoginPasswordLabels(
+                title = "Sign in",
+                subtitle = "Subtitle",
+                loginHeader = activity!!.getString(CommonStrings.common_username),
+                usernamePlaceholder = activity!!.getString(CommonStrings.common_username),
+                passwordPlaceholder = activity!!.getString(CommonStrings.common_password),
+                continueText = activity!!.getString(CommonStrings.action_continue),
+                backText = activity!!.getString(CommonStrings.action_back),
+                clearText = activity!!.getString(CommonStrings.action_clear),
+                showPasswordText = activity!!.getString(CommonStrings.a11y_show_password),
+                hidePasswordText = activity!!.getString(CommonStrings.a11y_hide_password),
+                errorTitle = activity!!.getString(CommonStrings.dialog_title_error),
+                errorText = "Error",
+            ),
             onBackClick = onBackClick,
         )
     }
 }
+
+private fun aLoginPasswordState(
+    login: String = "",
+    password: String = "",
+    loginAction: LoginAction = LoginAction.Uninitialized,
+    eventSink: (LoginPasswordEvent) -> Unit = {},
+) = LoginPasswordState(
+    serverName = "matrix.org",
+    login = TextFieldState(login),
+    password = TextFieldState(password),
+    loginAction = loginAction,
+    eventSink = eventSink,
+)

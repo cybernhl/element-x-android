@@ -63,8 +63,8 @@ import org.matrix.rustcomponents.sdk.QrLoginProgress
 import org.matrix.rustcomponents.sdk.QrLoginProgressListener
 import org.matrix.rustcomponents.sdk.SecretsBundleWithUserId
 import timber.log.Timber
-import java.util.Date
 import uniffi.matrix_sdk.OAuthAuthorizationData
+import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 
 @ContributesBinding(AppScope::class)

@@ -10,15 +10,17 @@ package io.element.android.features.login.impl.screens.loginpassword
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.google.common.truth.Truth.assertThat
+import cybernhl.matrix.shadow.ui.loginpassword.LoginAction
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordEvent
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordPresenter
+import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordState
 import io.element.android.features.login.impl.accountprovider.AccountProviderDataSource
 import io.element.android.features.login.impl.accountprovider.SaveAccountProviderToHistory
 import io.element.android.features.login.impl.accountprovider.anAccountProviderDataSource
-import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
-import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.test.AN_EXCEPTION
 import io.element.android.libraries.matrix.test.A_PASSWORD
-import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.A_USER_NAME
 import io.element.android.libraries.matrix.test.A_USER_NAME_2
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
@@ -40,10 +42,10 @@ class LoginPasswordPresenterTest {
     fun `present - initial state`() = runTest {
         createLoginPasswordPresenter().test {
             val initialState = awaitItem()
-            assertThat(initialState.accountProvider).isEqualTo(matrixOrgAccountProvider)
+            assertThat(initialState.serverName).isEqualTo(matrixOrgAccountProvider.friendlyServerName())
             assertThat(initialState.login.text.toString()).isEmpty()
             assertThat(initialState.password.text.toString()).isEmpty()
-            assertThat(initialState.loginAction).isEqualTo(AsyncData.Uninitialized)
+            assertThat(initialState.loginAction).isEqualTo(LoginAction.Uninitialized)
             assertThat(initialState.submitEnabled).isFalse()
         }
     }
@@ -98,9 +100,9 @@ class LoginPasswordPresenterTest {
             val loginAndPasswordState = initialState
             loginAndPasswordState.eventSink.invoke(LoginPasswordEvent.Submit)
             val submitState = awaitItem()
-            assertThat(submitState.loginAction).isInstanceOf(AsyncData.Loading::class.java)
+            assertThat(submitState.loginAction).isInstanceOf(LoginAction.Loading::class.java)
             val loggedInState = awaitItem()
-            assertThat(loggedInState.loginAction).isEqualTo(AsyncData.Success(A_SESSION_ID))
+            assertThat(loggedInState.loginAction).isEqualTo(LoginAction.Success)
         }
     }
 
@@ -123,7 +125,7 @@ class LoginPasswordPresenterTest {
             loginAndPasswordState.eventSink.invoke(LoginPasswordEvent.Submit)
             skipItems(1)
             val loggedInState = awaitItem()
-            assertThat(loggedInState.loginAction).isEqualTo(AsyncData.Success(A_SESSION_ID))
+            assertThat(loggedInState.loginAction).isEqualTo(LoginAction.Success)
             assertThat(appPreferencesStore.getHomeserverHistoryFlow().first())
                 .containsExactly(matrixOrgAccountProvider.serverName)
         }
@@ -146,9 +148,9 @@ class LoginPasswordPresenterTest {
             authenticationService.givenLoginError(AN_EXCEPTION)
             loginAndPasswordState.eventSink.invoke(LoginPasswordEvent.Submit)
             val submitState = awaitItem()
-            assertThat(submitState.loginAction).isInstanceOf(AsyncData.Loading::class.java)
+            assertThat(submitState.loginAction).isInstanceOf(LoginAction.Loading::class.java)
             val loggedInState = awaitItem()
-            assertThat(loggedInState.loginAction).isEqualTo(AsyncData.Failure<SessionId>(AN_EXCEPTION))
+            assertThat(loggedInState.loginAction).isEqualTo(LoginAction.Failure(AN_EXCEPTION))
         }
     }
 
@@ -169,14 +171,14 @@ class LoginPasswordPresenterTest {
             authenticationService.givenLoginError(AN_EXCEPTION)
             loginAndPasswordState.eventSink.invoke(LoginPasswordEvent.Submit)
             val submitState = awaitItem()
-            assertThat(submitState.loginAction).isInstanceOf(AsyncData.Loading::class.java)
+            assertThat(submitState.loginAction).isInstanceOf(LoginAction.Loading::class.java)
             val loggedInState = awaitItem()
             // Check an error was returned
-            assertThat(loggedInState.loginAction).isEqualTo(AsyncData.Failure<SessionId>(AN_EXCEPTION))
+            assertThat(loggedInState.loginAction).isEqualTo(LoginAction.Failure(AN_EXCEPTION))
             // Assert the error is then cleared
             loggedInState.eventSink(LoginPasswordEvent.ClearError)
             val clearedState = awaitItem()
-            assertThat(clearedState.loginAction).isEqualTo(AsyncData.Uninitialized)
+            assertThat(clearedState.loginAction).isEqualTo(LoginAction.Uninitialized)
         }
     }
 
@@ -185,10 +187,18 @@ class LoginPasswordPresenterTest {
         authenticationService: FakeMatrixAuthenticationService = FakeMatrixAuthenticationService(),
         accountProviderDataSource: AccountProviderDataSource = anAccountProviderDataSource(),
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
-    ): LoginPasswordPresenter = LoginPasswordPresenter(
-        initialLogin = initialLogin,
-        authenticationService = authenticationService,
-        accountProviderDataSource = accountProviderDataSource,
-        saveAccountProviderToHistory = SaveAccountProviderToHistory(accountProviderDataSource, appPreferencesStore),
-    )
+    ): Presenter<LoginPasswordState> {
+        val saveAccountProviderToHistory = SaveAccountProviderToHistory(accountProviderDataSource, appPreferencesStore)
+        val presenter = LoginPasswordPresenter(
+            initialLogin = initialLogin,
+            login = { username, password ->
+                val result = authenticationService.login(username, password)
+                if (result.isSuccess) {
+                    saveAccountProviderToHistory()
+                }
+                result.map { }
+            },
+        )
+        return Presenter { presenter.present(serverName = matrixOrgAccountProvider.friendlyServerName()) }
+    }
 }
