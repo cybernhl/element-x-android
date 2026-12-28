@@ -145,7 +145,9 @@ jobs:
         with:
           enterprise-ssh-key: ${{ secrets.ELEMENT_ENTERPRISE_DEPLOY_KEY }}
       - name: Run lint
-        run: ./gradlew :app:lintGplayDebug :app:lintFdroidDebug lintDebug $CI_GRADLE_ARG_PROPERTIES --continue
+        run: |
+          set -o pipefail
+          ./gradlew :app:lintGplayDebug :app:lintFdroidDebug lintDebug $CI_GRADLE_ARG_PROPERTIES --continue 2>&1 | tee /tmp/lint.log || { grep -E '^e: |What went wrong|Caused by|Exception|error:|FAILED$|Lint found|OutOfMemory|Daemon' /tmp/lint.log | grep -v '^> Task' | head -30 | while IFS= read -r line; do echo "::error::$line"; done; tail -20 /tmp/lint.log | while IFS= read -r line; do echo "::notice::$line"; done; exit 1; }
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
