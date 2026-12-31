@@ -21,7 +21,7 @@ import com.bumble.appyx.core.plugin.Plugin
 import cybernhl.matrix.shadow.ui.loginpassword.LoginAction
 import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordLabels
 import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordPresenter
-import cybernhl.matrix.shadow.ui.loginpassword.LoginPasswordView
+import cybernhl.matrix.shadow.ui.nav.LoginNavHost
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
@@ -36,8 +36,10 @@ import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
 import io.element.android.libraries.ui.strings.CommonStrings
 
 /**
- * Appyx shell stays in the fork; the View/Presenter moved to shadow-ui
- * commonMain (Compose Multiplatform). This node only wires Android
+ * Appyx shell stays in the fork as the injection point only; the
+ * View/Presenter live in shadow-ui commonMain (Compose Multiplatform) and
+ * the screen is hosted by Navigation 3 (LoginNavHost) since batch 1 of the
+ * Appyx -> Navigation 3 replacement. This node only wires Android
  * resources, autofill/back handling and the authentication service.
  */
 @ContributesNode(AppScope::class)
@@ -73,34 +75,36 @@ class LoginPasswordNode(
             navigateUp()
         }
         val accountProvider by accountProviderDataSource.flow.collectAsState()
-        val state = presenter.present(serverName = accountProvider.friendlyServerName())
-        val errorText = (state.loginAction as? LoginAction.Failure)
-            ?.let { stringResource(loginError(it.error)) }
-            ?: stringResource(CommonStrings.error_unknown)
-        LoginPasswordView(
-            state = state,
-            labels = LoginPasswordLabels(
-                title = stringResource(
-                    id = R.string.screen_account_provider_signin_title,
-                    state.serverName,
-                ),
-                subtitle = stringResource(id = R.string.screen_login_subtitle),
-                loginHeader = stringResource(R.string.screen_login_form_header),
-                usernamePlaceholder = stringResource(CommonStrings.common_username),
-                passwordPlaceholder = stringResource(CommonStrings.common_password),
-                continueText = stringResource(CommonStrings.action_continue),
-                backText = stringResource(CommonStrings.action_back),
-                clearText = stringResource(CommonStrings.action_clear),
-                showPasswordText = stringResource(CommonStrings.a11y_show_password),
-                hidePasswordText = stringResource(CommonStrings.a11y_hide_password),
-                errorTitle = stringResource(id = CommonStrings.dialog_title_error),
-                errorText = errorText,
-            ),
-            modifier = modifier,
-            onBackClick = {
+        LoginNavHost(
+            presenter = presenter,
+            serverName = accountProvider.friendlyServerName(),
+            labels = { state ->
+                val errorText = (state.loginAction as? LoginAction.Failure)
+                    ?.let { stringResource(loginError(it.error)) }
+                    ?: stringResource(CommonStrings.error_unknown)
+                LoginPasswordLabels(
+                    title = stringResource(
+                        id = R.string.screen_account_provider_signin_title,
+                        state.serverName,
+                    ),
+                    subtitle = stringResource(id = R.string.screen_login_subtitle),
+                    loginHeader = stringResource(R.string.screen_login_form_header),
+                    usernamePlaceholder = stringResource(CommonStrings.common_username),
+                    passwordPlaceholder = stringResource(CommonStrings.common_password),
+                    continueText = stringResource(CommonStrings.action_continue),
+                    backText = stringResource(CommonStrings.action_back),
+                    clearText = stringResource(CommonStrings.action_clear),
+                    showPasswordText = stringResource(CommonStrings.a11y_show_password),
+                    hidePasswordText = stringResource(CommonStrings.a11y_hide_password),
+                    errorTitle = stringResource(id = CommonStrings.dialog_title_error),
+                    errorText = errorText,
+                )
+            },
+            onBack = {
                 autofillManager?.cancel()
                 navigateUp()
             },
+            modifier = modifier,
         )
     }
 }
