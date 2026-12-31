@@ -58,6 +58,8 @@ dependencies {
     implementation(projects.features.reportroom.api)
     implementation(projects.features.rolesandpermissions.api)
     implementation(projects.libraries.previewutils)
+    // Room list screen in shadow-ui commonMain (Navigation 3 batch 1).
+    implementation(projects.shadow.shadowUi)
     api(projects.features.home.api)
 
     testCommonDependencies(libs, true)

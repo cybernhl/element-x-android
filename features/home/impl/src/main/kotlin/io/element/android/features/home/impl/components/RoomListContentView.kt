@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
-import io.element.android.features.home.impl.contentType
 import io.element.android.features.home.impl.filters.RoomListFilter
 import io.element.android.features.home.impl.filters.RoomListFiltersEmptyStateResources
 import io.element.android.features.home.impl.filters.RoomListFiltersState
@@ -53,8 +51,13 @@ import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListContentStatePreviewParam
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.toRoomListBanner
+import io.element.android.features.home.impl.roomlist.toShadowRoomListItem
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.anUnselectedSpaceFiltersState
+import cybernhl.matrix.shadow.ui.roomlist.RoomListLabels
+import cybernhl.matrix.shadow.ui.roomlist.RoomListView
+import io.element.android.libraries.designsystem.components.avatar.Avatar
+import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Button
@@ -249,15 +252,61 @@ private fun RoomsViewList(
         val roomsRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
         eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
     }
-    LazyColumn(
-        state = lazyListState,
+    // Room list screen lives in shadow-ui commonMain (Navigation 3 batch 1);
+    // banner, avatars and events stay wired here.
+    val summariesById = state.summaries.associateBy { it.id }
+    RoomListView(
+        items = state.summaries.map { room ->
+            room.toShadowRoomListItem(
+                showUnreadCount = state.showUnreadCount,
+                showAllActivity = state.showAllActivity,
+                isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                    state.seenRoomInvites.contains(room.roomId),
+            )
+        },
+        labels = RoomListLabels(
+            noRoomName = stringResource(id = CommonStrings.common_no_room_name),
+            acceptInvite = stringResource(id = CommonStrings.action_accept),
+            declineInvite = stringResource(id = CommonStrings.action_decline),
+            knockSentDescription = stringResource(id = R.string.screen_roomlist_knock_event_sent_description),
+            tombstonedDescription = stringResource(id = R.string.screen_roomlist_tombstoned_room_description),
+            openContextMenu = stringResource(id = CommonStrings.action_open_context_menu),
+        ),
+        onRoomClick = { item -> summariesById[item.id]?.let(onRoomClick) },
+        onRoomLongClick = { item ->
+            summariesById[item.id]?.let { room ->
+                if (room.displayType == RoomSummaryDisplayType.ROOM) {
+                    eventSink(RoomListEvent.ShowContextMenu(room))
+                }
+            }
+        },
+        onAcceptInvite = { item ->
+            summariesById[item.id]?.let { eventSink(RoomListEvent.AcceptInvite(it)) }
+        },
+        onDeclineInvite = { item ->
+            summariesById[item.id]?.let { eventSink(RoomListEvent.ShowDeclineInviteMenu(it)) }
+        },
+        avatar = { item ->
+            summariesById[item.id]?.let { room ->
+                Avatar(
+                    avatarData = room.avatarData,
+                    avatarType = if (room.isSpace) {
+                        AvatarType.Space(isTombstoned = room.isTombstoned)
+                    } else {
+                        AvatarType.Room(
+                            heroes = room.heroes,
+                            isTombstoned = room.isTombstoned,
+                        )
+                    },
+                    hideImage = hideInvitesAvatars &&
+                        room.displayType == RoomSummaryDisplayType.INVITE,
+                )
+            }
+        },
         modifier = modifier,
+        lazyListState = lazyListState,
         contentPadding = contentPadding,
-    ) {
-        // The banner slot is always the first item of the list, even when there is no banner to display,
-        // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
-        // have a key, this is required to keep the scroll position.
-        item {
+        header = {
             RoomListBannerContainer(
                 banner = banner,
                 modifier = Modifier.heightIn(min = bannerSlotMinHeight),
@@ -289,28 +338,8 @@ private fun RoomsViewList(
                     },
                 )
             }
-        }
-        // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
-        // is moved to the top of the list.
-        itemsIndexed(
-            items = state.summaries,
-            contentType = { _, room -> room.contentType() },
-        ) { index, room ->
-            RoomSummaryRow(
-                room = room,
-                hideInviteAvatars = hideInvitesAvatars,
-                isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
-                    state.seenRoomInvites.contains(room.roomId),
-                showUnreadCount = state.showUnreadCount,
-                showAllActivity = state.showAllActivity,
-                onClick = onRoomClick,
-                eventSink = eventSink,
-            )
-            if (index != state.summaries.lastIndex) {
-                HorizontalDivider()
-            }
-        }
-    }
+        },
+    )
 }
 
 /**

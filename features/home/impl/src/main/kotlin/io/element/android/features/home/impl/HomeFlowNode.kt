@@ -28,6 +28,7 @@ import com.bumble.appyx.core.plugin.Plugin
 import com.bumble.appyx.navmodel.backstack.BackStack
 import com.bumble.appyx.navmodel.backstack.operation.pop
 import com.bumble.appyx.navmodel.backstack.operation.push
+import cybernhl.matrix.shadow.ui.nav.RoomListNavHost
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import im.vector.app.features.analytics.plan.MobileScreen
@@ -217,37 +218,41 @@ class HomeFlowNode(
                 loadingJoinedRoomJob.value = AsyncData.Loading(job)
             }
 
-            HomeView(
-                homeState = state,
-                onRoomClick = ::navigateToRoom,
-                onSettingsClick = callback::navigateToSettings,
-                onAddAccountClick = callback::navigateToAddAccount,
-                onSwitchToAccount = callback::navigateToSession,
-                onStartChatClick = callback::navigateToCreateRoom,
-                onCreateSpaceClick = callback::navigateToCreateSpace,
-                onSetUpRecoveryClick = callback::navigateToSetUpRecovery,
-                onConfirmRecoveryKeyClick = callback::navigateToEnterRecoveryKey,
-                onRoomSettingsClick = callback::navigateToRoomSettings,
-                onMenuActionClick = { onMenuActionClick(activity, it) },
-                onReportRoomClick = ::navigateToReportRoom,
-                onDeclineInviteAndBlockUser = ::navigateToDeclineInviteAndBlockUser,
-                modifier = modifier,
-                acceptDeclineInviteView = {
-                    acceptDeclineInviteView.Render(
-                        state = state.roomListState.acceptDeclineInviteState,
-                        onAcceptInviteSuccess = { navigateToRoom(roomId = it, eventId = null) },
-                        onDeclineInviteSuccess = { },
-                        modifier = Modifier
-                    )
-                },
-                leaveRoomView = {
-                    leaveRoomRenderer.Render(
-                        state = state.roomListState.leaveRoomState,
-                        onSelectNewOwners = ::navigateToSelectNewOwnersWhenLeavingRoom,
-                        modifier = Modifier
-                    )
-                }
-            )
+            // Room list hosted by Navigation 3 (batch 1); this flow node
+            // remains the Appyx injection shell for now.
+            RoomListNavHost(modifier = modifier) {
+                HomeView(
+                    homeState = state,
+                    onRoomClick = ::navigateToRoom,
+                    onSettingsClick = callback::navigateToSettings,
+                    onAddAccountClick = callback::navigateToAddAccount,
+                    onSwitchToAccount = callback::navigateToSession,
+                    onStartChatClick = callback::navigateToCreateRoom,
+                    onCreateSpaceClick = callback::navigateToCreateSpace,
+                    onSetUpRecoveryClick = callback::navigateToSetUpRecovery,
+                    onConfirmRecoveryKeyClick = callback::navigateToEnterRecoveryKey,
+                    onRoomSettingsClick = callback::navigateToRoomSettings,
+                    onMenuActionClick = { onMenuActionClick(activity, it) },
+                    onReportRoomClick = ::navigateToReportRoom,
+                    onDeclineInviteAndBlockUser = ::navigateToDeclineInviteAndBlockUser,
+                    modifier = Modifier,
+                    acceptDeclineInviteView = {
+                        acceptDeclineInviteView.Render(
+                            state = state.roomListState.acceptDeclineInviteState,
+                            onAcceptInviteSuccess = { navigateToRoom(roomId = it, eventId = null) },
+                            onDeclineInviteSuccess = { },
+                            modifier = Modifier
+                        )
+                    },
+                    leaveRoomView = {
+                        leaveRoomRenderer.Render(
+                            state = state.roomListState.leaveRoomState,
+                            onSelectNewOwners = ::navigateToSelectNewOwnersWhenLeavingRoom,
+                            modifier = Modifier
+                        )
+                    }
+                )
+            }
         }
     }
 
